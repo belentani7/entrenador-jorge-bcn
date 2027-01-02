@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import AssistantWidget from "@/components/AssistantWidget";
+import { postPublicProcedure, publicFormsAvailable } from "@/lib/publicBookingApi";
+import { barcelonaCalendarDate } from "@/lib/barcelonaDate";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -90,6 +92,8 @@ const services = [
 
 export default function Home() {
   const root = useRef<HTMLDivElement>(null);
+  const formsAvailable = publicFormsAvailable();
+  const [minBookingDate, setMinBookingDate] = useState(barcelonaCalendarDate);
   const [menuOpen, setMenuOpen] = useState(false);
   const [leadSubmitting, setLeadSubmitting] = useState(false);
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
@@ -107,6 +111,19 @@ export default function Home() {
     date: "",
     time: "" as "" | BookingTime,
   });
+
+  // Re-evaluate the minimum date after midnight in Barcelona, even in a long-lived tab.
+  useEffect(() => {
+    const refreshDate = () => setMinBookingDate(barcelonaCalendarDate());
+    const timer = window.setInterval(refreshDate, 60_000);
+    window.addEventListener("focus", refreshDate);
+    document.addEventListener("visibilitychange", refreshDate);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshDate);
+      document.removeEventListener("visibilitychange", refreshDate);
+    };
+  }, []);
 
   useEffect(() => {
     // GSAP writes inline transforms/opacity, so the CSS media query alone
@@ -562,6 +579,11 @@ export default function Home() {
               </div>
             </div>
             <form className="booking-form reveal" onSubmit={submitBooking}>
+              {!formsAvailable && (
+                <p role="status" className="form-unavailable">
+                  Las reservas online están desactivadas hasta verificar la conexión con el servidor.
+                </p>
+              )}
               <div className="form-title">
                 <CalendarDays />
                 <div>
@@ -640,7 +662,7 @@ export default function Home() {
               <button
                 className="button button-primary full-button"
                 type="submit"
-                disabled={bookingSubmitting}
+                disabled={bookingSubmitting || !formsAvailable}
               >
                 {bookingSubmitting ? "Enviando…" : "Solicitar mi sesión"}
                 <ArrowRight size={18} />
@@ -671,6 +693,11 @@ export default function Home() {
               </div>
             </div>
             <form className="lead-form reveal" onSubmit={submitLead}>
+              {!formsAvailable && (
+                <p role="status" className="form-unavailable">
+                  El formulario de contacto no está disponible hasta verificar el servidor.
+                </p>
+              )}
               <label>
                 Nombre
                 <input
@@ -731,7 +758,7 @@ export default function Home() {
               <button
                 className="button button-outline full-button"
                 type="submit"
-                disabled={leadSubmitting}
+                disabled={leadSubmitting || !formsAvailable}
               >
                 {leadSubmitting ? "Enviando…" : "Quiero hablar con Jorge"}
                 <ArrowRight size={18} />
